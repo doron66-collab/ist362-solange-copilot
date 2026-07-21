@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SOLANGE Copilot — local-LLM provenance & druggability assistant</title>
+<style>
+  :root{
+    --white:#f1f5f9; --gray:#cbd5e1; --navy:#0B1E3D; --navy2:#12294f;
+    --teal:#06b6d4; --green:#22c55e; --amber:#f59e0b; --line:#1e3a5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       background:linear-gradient(160deg,var(--navy),#071528);color:var(--white);min-height:100vh}
+  header{padding:22px 26px;border-bottom:1px solid var(--line);display:flex;
+         align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  h1{font-size:20px;margin:0;letter-spacing:.3px}
+  h1 span{color:var(--teal)}
+  .sub{color:var(--gray);font-size:13px;margin-top:4px}
+  .badge{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);
+         background:var(--navy2);color:var(--gray)}
+  .badge b{color:var(--green)}
+  .badge.mock b{color:var(--amber)}
+  main{max-width:1080px;margin:0 auto;padding:22px 18px 60px}
+  .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .tab{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--navy2);
+       color:var(--gray);cursor:pointer;font-size:14px}
+  .tab.active{background:var(--teal);color:var(--navy);border-color:var(--teal);font-weight:600}
+  .card{background:rgba(18,41,79,.55);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:var(--gray);margin:10px 0 6px}
+  input,select,textarea{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);
+       background:#0a1c37;color:var(--white);font-size:14px;font-family:inherit}
+  textarea{min-height:90px;resize:vertical}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:180px}
+  button.run{margin-top:14px;background:var(--teal);color:var(--navy);border:none;padding:11px 20px;
+       border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
+  button.run:disabled{opacity:.5;cursor:wait}
+  button.run.ghost{background:transparent;color:var(--teal);border:1px solid var(--teal);margin-left:8px}
+  .seal{margin-top:14px;padding:14px 16px;border-radius:10px;font-size:14px;line-height:1.5}
+  .seal.ok{background:rgba(34,197,94,.12);border:1px solid var(--green)}
+  .seal.bad{background:rgba(239,68,68,.12);border:1px solid #ef4444}
+  .seal.na{background:rgba(148,163,184,.12);border:1px solid var(--line)}
+  .seal .hd{font-weight:700;font-size:15px;margin-bottom:6px}
+  .seal .ok-t{color:var(--green)} .seal .bad-t{color:#f87171}
+  .seal code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;word-break:break-all;color:var(--gray)}
+  .seal .fields{margin-top:6px;color:#f87171;font-size:13px}
+  .modelboxes{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+  .modelboxes label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--white);cursor:pointer}
+  .cmpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+  .cmpcard{border:1px solid var(--line);border-radius:11px;padding:12px;background:#0a1c37}
+  .cmpcard.fastest{border-color:var(--green)}
+  .cmpcard .m{font-weight:700;color:var(--teal);font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .cmpcard .lat{font-size:12px;color:var(--gray);font-weight:400}
+  .cmpcard .ans{font-size:13px;line-height:1.5;margin-top:8px;white-space:pre-wrap;max-height:300px;overflow:auto}
+  .cmpcard .csrc{font-size:11.5px;color:var(--gray);margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+  .badge-fast{background:var(--green);color:var(--navy);font-size:10px;padding:2px 7px;border-radius:6px;font-weight:700}
+  .answer{white-space:pre-wrap;line-height:1.55;font-size:14.5px}
+  .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--gray);
+        margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .meta b{color:var(--white)}
+  .sources{margin-top:14px}
+  .src{border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:8px;background:#0a1c37}
+  .src .t{font-size:13px;color:var(--teal);font-weight:600}
+  .src .s{font-size:12px;color:var(--gray);margin-top:3px}
+  .src .snip{font-size:12.5px;color:var(--white);margin-top:6px;opacity:.9;line-height:1.5;
+             max-height:220px;overflow:auto;white-space:pre-wrap}
+  .hint{font-size:12px;color:var(--amber);margin-top:8px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .chip{font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid var(--line);
+        background:var(--navy2);color:var(--gray);cursor:pointer}
+  .chip:hover{border-color:var(--teal);color:var(--white)}
+  pre{overflow:auto;background:#08182f;border:1px solid var(--line);border-radius:9px;padding:12px;font-size:12px}
+  footer{text-align:center;color:var(--gray);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><span>SOLANGE</span> Copilot</h1>
+    <div class="sub">Privacy-preserving local-LLM assistant · runs entirely on your machine · IST 362</div>
+  </div>
+  <div id="backendBadge" class="badge">backend: <b>…</b></div>
+</header>
+
+<main>
+  <div class="tabs">
+    <div class="tab active" data-mode="explain">A · Explain a run</div>
+    <div class="tab" data-mode="drug">B · Druggability</div>
+    <div class="tab" data-mode="chat">Ask the literature</div>
+    <div class="tab" data-mode="compare">⚖️ Compare models</div>
+  </div>
+
+  <!-- Mode A -->
+  <section id="panel-explain" class="card">
+    <p class="sub">Paste a SOLANGE P1–P9 provenance record (or load an example below). A local
+       model turns it into an auditable plain-English narrative — no data leaves your machine.</p>
+    <label>Load an example run (increasing scale)</label>
+    <select id="sampleSelect"></select>
+    <label>Provenance record (JSON)</label>
+    <textarea id="runJson" style="min-height:200px"></textarea>
+    <div class="row">
+      <div>
+        <label>Model</label>
+        <select id="model-explain"></select>
+      </div>
+      <div>
+        <label>Question (optional)</label>
+        <input id="q-explain" placeholder="e.g. Is this record internally consistent?" />
+      </div>
+    </div>
+    <button class="run" data-mode="explain">Explain run</button>
+    <button class="run ghost" id="verifyBtn" title="Recompute the P8 SHA-256 seal and compare — verify, don't trust">🔐 Verify seal (LEON)</button>
+    <div id="sealResult" class="seal" hidden></div>
+  </section>
+
+  <!-- Mode B -->
+  <section id="panel-drug" class="card" hidden>
+    <p class="sub">Ask why a tumor-suppressor mutation is non-druggable. The answer is grounded in
+       retrieved literature passages (real PubMed-sourced references) and cites them.</p>
+    <label>Mutation / alteration</label>
+    <input id="mutation" placeholder="e.g. TP53 C275F" value="TP53 C275F" />
+    <div class="chips" id="mutChips"></div>
+    <div class="row">
+      <div><label>Model</label><select id="model-drug"></select></div>
+      <div><label>Question (optional)</label><input id="q-drug" placeholder="override the default question" /></div>
+    </div>
+    <button class="run" data-mode="drug">Explain druggability</button>
+  </section>
+
+  <!-- Chat -->
+  <section id="panel-chat" class="card" hidden>
+    <p class="sub">Grounded Q&amp;A over the SOLANGE literature corpus. Answers cite the passages used.</p>
+    <label>Question</label>
+    <input id="q-chat" placeholder="e.g. What basis set and active space does SOLANGE use?" />
+    <div class="chips" id="chatChips"></div>
+    <label>Model</label>
+    <select id="model-chat"></select>
+    <button class="run" data-mode="chat">Ask</button>
+  </section>
+
+  <!-- Compare models -->
+  <section id="panel-compare" class="card" hidden>
+    <p class="sub">Ask one question and run it across several local models side by side — see the accuracy/speed trade-off live. Every model answers from the same retrieved sources.</p>
+    <p class="sub" style="font-size:12px;opacity:.8">Each model is <b>warmed up</b> (loaded into memory) before it is timed, so the reported latency reflects generation only and the fairest model wins the ⚡ badge. Models run one at a time; single-query latency is indicative — the paper's evaluation harness averages many runs.</p>
+    <label>Question</label>
+    <input id="q-compare" placeholder="e.g. Why is TP53 non-druggable?" />
+    <div class="chips" id="compareChips"></div>
+    <label>Models to compare</label>
+    <div id="compareModels" class="modelboxes"></div>
+    <button class="run" data-mode="compare">Run comparison</button>
+    <div id="compareGrid" class="cmpgrid"></div>
+  </section>
+
+  <!-- Output -->
+  <section id="output" class="card" hidden>
+    <div class="answer" id="answer"></div>
+    <div class="sources" id="sources"></div>
+    <div class="meta" id="meta"></div>
+  </section>
+</main>
+
+<footer>SOLANGE Copilot · local models via Ollama · falls back to a deterministic mock when no model is running</footer>
+
+<script>
+const API = (location.port === "5173" || location.protocol === "file:")
+  ? "http://localhost:8000" : "";   // dev vs served-from-backend
+const $ = s => document.querySelector(s);
+
+async function loadHealth(){
+  try{
+    const h = await fetch(API + "/api/health").then(r=>r.json());
+    const badge = $("#backendBadge");
+    badge.innerHTML = "backend: <b>"+h.backend+"</b>";
+    badge.classList.toggle("mock", h.backend === "mock");
+    const models = h.models && h.models.length ? h.models : ["(default)"];
+    ["explain","drug","chat"].forEach(m=>{
+      const sel = $("#model-"+m); sel.innerHTML = "";
+      models.forEach(mn=>{const o=document.createElement("option");o.value=mn;o.textContent=mn;sel.appendChild(o);});
+    });
+    // compare-tab checkboxes (default-check up to the first two to bound runtime)
+    const cm = $("#compareModels"); cm.innerHTML = "";
+    models.forEach((mn,idx)=>{
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="checkbox" value="${mn}" ${idx<2?"checked":""}> ${mn}`;
+      cm.appendChild(l);
+    });
+    if(h.backend === "mock"){
+      $("#answer").innerHTML = "";
+    }
+  }catch(e){ $("#backendBadge").innerHTML = "backend: <b style='color:#f59e0b'>offline</b>"; }
+}
+
+async function loadSample(){
+  try{
+    const data = await fetch(API + "/api/sample-runs").then(r=>r.json());
+    const sel = $("#sampleSelect"); sel.innerHTML = "";
+    data.runs.forEach((r, i)=>{
+      const o = document.createElement("option");
+      o.value = i; o.textContent = r.label; sel.appendChild(o);
+    });
+    // use the server's raw record_text so floats (0.0) survive for seal verification
+    const setFromIndex = i => { $("#runJson").value = data.runs[i].record_text || JSON.stringify(data.runs[i].record, null, 2); };
+    sel.onchange = () => setFromIndex(sel.value);
+    setFromIndex(0);   // default to the 4-qubit run
+  }catch(e){
+    // fallback to the single bundled sample
+    try{
+      const run = await fetch(API + "/api/sample-run").then(r=>r.json());
+      $("#runJson").value = JSON.stringify(run, null, 2);
+    }catch(_){}
+  }
+}
+
+// tab switching
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    const m = t.dataset.mode;
+    $("#panel-explain").hidden = m!=="explain";
+    $("#panel-drug").hidden = m!=="drug";
+    $("#panel-chat").hidden = m!=="chat";
+    $("#panel-compare").hidden = m!=="compare";
+    $("#output").hidden = true;   // hide shared output when switching tabs
+  };
+});
+
+// example chips
+const muts = ["TP53 C275F","STK11 loss","KEAP1 loss / NRF2 activation"];
+muts.forEach(mt=>{const c=document.createElement("span");c.className="chip";c.textContent=mt;
+  c.onclick=()=>$("#mutation").value=mt;$("#mutChips").appendChild(c);});
+const qs = ["What basis set and active space does SOLANGE use?","How is a run notarized?","Why is KRAS G12C druggable but TP53 is not?"];
+qs.forEach(q=>{const c=document.createElement("span");c.className="chip";c.textContent=q;
+  c.onclick=()=>$("#q-chat").value=q;$("#chatChips").appendChild(c);});
+["Why is TP53 non-druggable?","What drug targets KEAP1-mutant NSCLC?","How did KRAS G12C become druggable?"]
+  .forEach(q=>{const c=document.createElement("span");c.className="chip";c.textContent=q;
+  c.onclick=()=>$("#q-compare").value=q;$("#compareChips").appendChild(c);});
+
+// run handlers
+async function runCompare(btn){
+  const q = $("#q-compare").value.trim();
+  if(!q){ alert("Enter a question to compare."); return; }
+  const models = [...document.querySelectorAll("#compareModels input:checked")].map(x=>x.value);
+  if(!models.length){ alert("Select at least one model."); return; }
+  const grid = $("#compareGrid"); grid.innerHTML="";
+  const cards = {};
+  models.forEach(m=>{
+    const d=document.createElement("div"); d.className="cmpcard";
+    d.innerHTML=`<div class="m"><span>${m}</span><span class="lat">…running</span></div><div class="ans">waiting…</div>`;
+    grid.appendChild(d); cards[m]=d;
+  });
+  btn.disabled=true; const old=btn.textContent; btn.textContent="Running locally…";
+  const results=[];
+  for(const m of models){        // sequential: models share the CPU/GPU
+    const card=cards[m]; const lat=card.querySelector(".lat");
+    // warm-up: load the model into memory first, so the timed call below
+    // measures generation only (no one-time load penalty) — a fair comparison
+    lat.textContent="warming up…"; card.querySelector(".ans").textContent="loading model…";
+    try{ await fetch(API+"/api/warmup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:m})}); }catch(e){}
+    lat.textContent="timing…"; card.querySelector(".ans").textContent="generating…";
+    try{
+      const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q,model:m})}).then(x=>x.json());
+      results.push({m, lat:r.latency_s});
+      card.querySelector(".lat").textContent = r.latency_s+"s";
+      card.querySelector(".ans").textContent = r.answer||"(no answer)";
+      const s=document.createElement("div"); s.className="csrc"; s.textContent=`grounded in ${(r.sources||[]).length} source(s) · backend ${r.backend}`;
+      card.appendChild(s);
+    }catch(e){ card.querySelector(".ans").textContent="Error: "+e; card.querySelector(".lat").textContent="failed"; }
+  }
+  if(results.length){
+    const fastest = results.reduce((a,b)=>a.lat<b.lat?a:b);
+    const fc = cards[fastest.m]; fc.classList.add("fastest");
+    fc.querySelector(".m span:first-child").insertAdjacentHTML("afterend",' <span class="badge-fast">FASTEST</span>');
+  }
+  btn.disabled=false; btn.textContent=old;
+}
+
+document.querySelectorAll("button.run").forEach(btn=>{
+  btn.onclick = async ()=>{
+    const mode = btn.dataset.mode;
+    if(mode==="compare"){ return runCompare(btn); }
+    let url, body;
+    if(mode==="explain"){
+      url="/api/explain-run";
+      let run=null; try{run=JSON.parse($("#runJson").value||"null");}catch(e){alert("Invalid JSON in the run field.");return;}
+      body={run, question:$("#q-explain").value||null, model:$("#model-explain").value};
+    }else if(mode==="drug"){
+      url="/api/druggability";
+      body={mutation:$("#mutation").value, question:$("#q-drug").value||null, model:$("#model-drug").value};
+    }else{
+      url="/api/chat";
+      body={question:$("#q-chat").value, model:$("#model-chat").value};
+    }
+    btn.disabled=true; const old=btn.textContent; btn.textContent="Running locally…";
+    $("#output").hidden=false; $("#answer").textContent="Thinking on your machine…";
+    $("#sources").innerHTML=""; $("#meta").innerHTML="";
+    try{
+      const res = await fetch(API+url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json());
+      $("#answer").textContent = res.answer || "(no answer)";
+      if(res.sources && res.sources.length){
+        $("#sources").innerHTML = "<div class='sub'>Grounded in "+res.sources.length+" source(s):</div>" +
+          res.sources.map(s=>`<div class="src"><div class="t">${s.title}</div><div class="s">${s.source} · relevance ${s.score}</div><div class="snip">${s.text || s.snippet}</div></div>`).join("");
+      }
+      $("#meta").innerHTML = `<span>backend <b>${res.backend}</b></span><span>model <b>${res.model}</b></span><span>latency <b>${res.latency_s}s</b></span>`;
+    }catch(e){ $("#answer").textContent = "Error: "+e; }
+    btn.disabled=false; btn.textContent=old;
+  };
+});
+
+// LEON — live seal verification
+$("#verifyBtn").onclick = async ()=>{
+  const text = $("#runJson").value || "";
+  try{ JSON.parse(text||"null"); }   // validate only; we send the raw text
+  catch(e){ alert("Invalid JSON in the record field."); return; }
+  const box = $("#sealResult"); box.hidden=false; box.className="seal na"; box.textContent="Recomputing SHA-256 seal locally…";
+  try{
+    // send the RAW text (not a parsed object) so Python preserves float formatting
+    const r = await fetch(API+"/api/verify-seal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({record_text:text})}).then(x=>x.json());
+    if(!r.verifiable){
+      box.className="seal na";
+      box.innerHTML = `<div class="hd">Seal not verifiable</div><div>${r.reason||""}</div>`;
+      return;
+    }
+    if(r.verified){
+      box.className="seal ok";
+      box.innerHTML = `<div class="hd ok-t">✅ Seal VERIFIED — notarized by ${r.notarized_by}</div>`+
+        `<div>Recomputed the ${r.algorithm} over ${r.sealed_fields} fields; it matches the stored seal. The record is intact.</div>`+
+        `<div style="margin-top:6px"><code>${r.recomputed_hash}</code></div>`;
+    }else{
+      box.className="seal bad";
+      let f = r.tampered_fields && r.tampered_fields.length ? `<div class="fields">Changed field(s): ${r.tampered_fields.join(", ")}</div>` : "";
+      box.innerHTML = `<div class="hd bad-t">❌ Seal MISMATCH — record does not match its notarized seal</div>`+
+        `<div>The recomputed hash differs from the stored seal, so a sealed field was altered after notarization.</div>${f}`+
+        `<div style="margin-top:6px">recomputed: <code>${r.recomputed_hash}</code><br>stored:&nbsp;&nbsp;&nbsp;&nbsp;<code>${r.stored_hash}</code></div>`;
+    }
+  }catch(e){ box.className="seal bad"; box.textContent="Error: "+e; }
+};
+
+loadHealth(); loadSample();
+</script>
+</body>
+</html>
