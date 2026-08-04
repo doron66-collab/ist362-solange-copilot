@@ -1,11 +1,12 @@
 # SOLANGE Copilot: A Privacy-Preserving Local-LLM Assistant for Auditable Quantum-Oncology Provenance
 
 **Author:** Doron Cohen
+**Instructor:** Prof. Wallace Chipidza
 **Course:** IST 362 — Emerging Technologies
 **Institution:** Claremont Graduate University, 2026
-**Repository:** `ist362_copilot/` (see Appendix A to run it)
+**Repository:** https://github.com/doron66-collab/ist362-solange-copilot (run instructions in Appendix A)
 
-> *Draft. Word count target ≤ 5,000. Evaluation numbers are from real runs on the author's machine (Apple Silicon, Ollama); tables are reproducible with the harness in Appendix A.*
+> *Evaluation numbers are from real runs on the author's machine (Apple Silicon, Ollama); tables are reproducible with the harness in Appendix A.*
 
 ---
 
@@ -89,6 +90,8 @@ A design goal was **zero external dependencies**: the adapter and retriever use 
 ### 3.3 Retrieval and grounding
 
 For Modes B and the free-form chat, the user's query retrieves the top-*k* passages from a 19-document corpus (15 summarized from real PubMed-indexed articles, each carrying its DOI; the remainder are SOLANGE method facts). The system prompt enforces a strict discipline: **answer only from the provided context, cite bracketed sources, and say "not in the provided context" rather than guess.** This is what makes answers auditable and is exactly what the evaluation measures. The full retrieved passages are returned to the UI so a reader can verify every claim against its source.
+
+Retrieval **precision** matters as much as recall for auditability: an unrelated passage shown next to an answer reads as false supporting evidence. We therefore remove stopwords and apply light suffix stemming before BM25 scoring (so a query like "How is a run notarized?" matches on *notari-* and *run* rather than on "how"/"is", and irrelevant passages score zero and never appear), and the evidence panel displays **only the passages the answer actually cited** — or, when a smaller model omits brackets, only those within 35% of the top relevance score. The result is that the source panel can never present an unsupporting passage as grounding.
 
 ### 3.4 The two modes plus chat
 
@@ -234,7 +237,7 @@ Although self-proposed, the project engages all four topics offered in the assig
 
 ## 7. Limitations [Section 5]
 
-1. **Small local models are weaker than frontier cloud models.** `qwen3:0.6b` misses ~1 in 7 extraction fields; `deepseek-r1:1.5b` is weakest overall. The tool mitigates but does not eliminate this via grounding and refusal discipline.
+1. **Small local models are weaker than frontier cloud models — and fail in different ways.** `qwen3:0.6b` misses ~1 in 7 extraction fields; `deepseek-r1:1.5b` is weakest overall. Two distinct qualitative failures illustrate this. On a single-hop factual question, `deepseek-r1:1.5b` gave a correct, grounded answer and then appended the refusal sentence "that is not in the provided context" — an *over-inclusion* failure, contradicting itself. On a harder, multi-fact synthesis question ("how did KRAS G12C become druggable?", which requires combining the covalent mechanism, the target residue, and the pocket), `qwen3:0.6b` — despite giving a correct answer on the easier question — *refused outright*, an *over-caution* failure. Both are limits of small-model *instruction following*: a language model generates token-by-token without a global plan, so a small model can pattern-match to conflicting instructions ("answer from context" and "refuse if absent") rather than evaluating the condition once, and its output is a stochastic sample that sits closer to the decision boundary than a larger model's. Consequently, neither small model is uniformly worse than the other across every question — reliability is *query-dependent*, not a fixed per-model ranking. This is precisely why the evaluation harness (Section 5) averages over multiple questions and repeated runs rather than trusting any single exchange: a lone transcript is anecdote, not evidence. The larger models (llama3.2, deepseek-r1:8b) handled both questions cleanly. Grounding discipline is therefore *model-dependent*: a good prompt is necessary but not sufficient — the model must be capable enough to follow it consistently. The tool mitigates but does not eliminate this.
 2. **Determinism ≠ correctness.** Temperature 0 gives reproducibility, which supports (but does not by itself satisfy) 21 CFR §11 controls; factual correctness rests on the retrieval grounding, and regulatory validation is out of scope.
 3. **Curated, English-only corpus.** The 19-passage BM25 corpus is intentionally small and hand-built; recall is bounded by what it contains, and BM25 is lexical.
 4. **Evaluation scale.** Small question sets and single-configuration measurement (Section 5.6).
@@ -287,8 +290,9 @@ Biomedical passages in the corpus are summarized from articles indexed in **PubM
 ## Appendix A — Reproducing the results
 
 ```bash
+# From the repository root:
 # 1. Run the app (no dependencies)
-cd ist362_copilot && ./start.sh            # open http://localhost:8000/app
+./start.sh                                 # open http://localhost:8000/app
 
 # 2. Main benchmark (Table 5.2)
 cd eval
